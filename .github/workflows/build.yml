@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build Terminus
+        run: >-
+          xcodebuild
+          -project Terminus.xcodeproj
+          -scheme Terminus
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/Terminus"
+          CODE_SIGNING_ALLOWED=NO
+          clean build
+
+      - name: Build Demo
+        run: >-
+          xcodebuild
+          -project demo/Demo.xcodeproj
+          -scheme Demo
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/Demo"
+          CODE_SIGNING_ALLOWED=NO
+          clean build
