@@ -1,4 +1,4 @@
-name: Build
+name: Build IPAs
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -70,3 +70,27 @@ jobs:
           name: Demo-unsigned
           path: artifacts/Demo.ipa
           if-no-files-found: error
+
+      - name: Publish latest main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_tag=main-latest
+          release_title="Latest main build"
+          release_notes="Unsigned IPAs built from main commit [$GITHUB_SHA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)."
+
+          if gh release view "$release_tag" >/dev/null 2>&1; then
+            gh api --method PATCH \
+              "repos/$GITHUB_REPOSITORY/git/refs/tags/$release_tag" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+            gh release upload "$release_tag" \
+              artifacts/Terminus.ipa artifacts/Demo.ipa --clobber
+            gh release edit "$release_tag" --target "$GITHUB_SHA" \
+              --title "$release_title" --notes "$release_notes" --latest
+          else
+            gh release create "$release_tag" \
+              artifacts/Terminus.ipa artifacts/Demo.ipa \
+              --target "$GITHUB_SHA" --title "$release_title" \
+              --notes "$release_notes" --latest
+          fi
