@@ -132,6 +132,12 @@ void RemoteCallRun(void (^phase)(DemoPhase))
         if (status != KRWStatusOK) {
             DemoLog([NSString stringWithFormat:@"krw_init failed: %@",
                 krw_last_error()]);
+            int cleanup = krw_deinit();
+            if (cleanup != KRWStatusOK) {
+                DemoLog([NSString stringWithFormat:
+                    @"KRW cleanup after initialization failure failed: %@",
+                    krw_last_error()]);
+            }
             report(DemoPhaseFailed);
             return;
         }
@@ -144,6 +150,20 @@ void RemoteCallRun(void (^phase)(DemoPhase))
             target == RCDemoTargetX1Phone24A446;
         BOOL passed = x1RemoteCall ? RunDuo(report) :
             RunLegacy(info, report);
+        // Demo suspends and exits after Done. Restore the socket's six kernel
+        // queue words before that exit; closing the live socket cannot do it.
+        if (x1RemoteCall && krw_duo_worker_io_quarantined()) {
+            DemoLog(
+                @"KRW cleanup skipped because RemoteCall retained an unsafe worker");
+            passed = NO;
+        } else {
+            int cleanup = krw_deinit();
+            if (cleanup != KRWStatusOK) {
+                DemoLog([NSString stringWithFormat:@"KRW cleanup failed: %@",
+                    krw_last_error()]);
+                passed = NO;
+            }
+        }
         report(passed ? DemoPhaseDone : DemoPhaseFailed);
     });
 }

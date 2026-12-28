@@ -12,10 +12,6 @@ int krw_kread_bulk_session_begin(void) {
             return KRWAPISetError(KRWStatusNotReady,
                 @"bulk session requested before KRW initialization");
         }
-        if ([context supportsStableSocketCarrier]) {
-            return KRWAPISetError(KRWStatusInvalidArgument,
-                @"bulk ANE session is unavailable with the socket primitive");
-        }
         NSError *error = nil;
         if (![context beginBulkReadSessionWithError:&error]) {
             return KRWAPISetError(KRWStatusPrimitiveFailed,
@@ -58,9 +54,10 @@ int krw_kmax64(uint64_t address, uint64_t value) {
         if (!context.primitiveActive) {
             return KRWAPISetError(KRWStatusNotReady, @"kmax64 before krw_init");
         }
-        if ([context supportsStableSocketCarrier]) {
+        if ([context isStableSocketCarrierActive] &&
+            !context.isBulkReadSessionActive) {
             return KRWAPISetError(KRWStatusInvalidArgument,
-                @"atomic kmax64 is unavailable after ANE stops");
+                @"atomic kmax64 requires an open Demo bulk session");
         }
         NSError *error = nil;
         if (![context write64MaxAtAddress:address value:value
@@ -86,7 +83,7 @@ int krw_kwrite64_exact(uint64_t address, uint64_t value) {
             return KRWAPISetError(KRWStatusNotReady,
                                   @"kwrite64_exact before krw_init");
         }
-        if ([context supportsStableSocketCarrier]) {
+        if ([context isStableSocketCarrierActive]) {
             return krw_kwritebuf(address, &value, sizeof(value));
         }
         NSError *error = nil;

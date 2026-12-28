@@ -38,6 +38,8 @@ def main() -> None:
     runner = read(APP / "demo_run.m")
     targets = read(APP / "demo_target.m")
     lease = read(APP / "bulk_session_lease.m")
+    private = read(KRW / "krw_private.m")
+    bulk = read(KRW / "krw_bulk.m")
     for value in (
         "iPhone12,8",
         "24B156",
@@ -49,7 +51,10 @@ def main() -> None:
         assert value in targets
     assert "RCDemoTargetUnsupported" in runner
     assert "krw_duo_remote_call" in runner
+    assert "krw_deinit" in runner
     assert "bulk_session.open" in lease
+    assert "bulk ANE session is unavailable" not in private
+    assert "selectRuntimePrimitives" in bulk
 
     duo = read(APP / "remotecall" / "duo_milestone.m")
     offsets = read(APP / "remotecall" / "offsets_24a94425.h")

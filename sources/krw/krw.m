@@ -326,11 +326,18 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         [self isStableSocketCarrierActive];
 }
 
-- (void)selectANEDirectPrimitives {
-    _primitives = (KRWPrimitivePair){
-        .read = KRWANEDirectRead,
-        .write = KRWANEDirectWrite,
-    };
+- (void)selectRuntimePrimitives {
+    if ([self isStableSocketCarrierActive]) {
+        _primitives = (KRWPrimitivePair){
+            .read = KRWSocketRead,
+            .write = KRWSocketWrite,
+        };
+    } else {
+        _primitives = (KRWPrimitivePair){
+            .read = KRWANEDirectRead,
+            .write = KRWANEDirectWrite,
+        };
+    }
 }
 
 - (uint64_t)reversibleScratchBase {
@@ -798,7 +805,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     }
 
     if (![self supportsStableSocketCarrier]) {
-        [self selectANEDirectPrimitives];
+        [self selectRuntimePrimitives];
         [self emit:@"KRW carrier selected: ANE"];
         return YES;
     }
@@ -823,10 +830,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         return [self fail:@"socket primitive did not become active"
                          code:99 error:error];
     }
-    _primitives = (KRWPrimitivePair){
-        .read = KRWSocketRead,
-        .write = KRWSocketWrite,
-    };
+    [self selectRuntimePrimitives];
     [self emit:@"KRW carrier selected: socket"];
     return YES;
 }
