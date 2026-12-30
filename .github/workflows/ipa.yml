@@ -34,32 +34,54 @@ jobs:
     #    Runner of type hosted even after multiple attempts". Live measurements
     #    of public builds (27-29 Dec 2026) show the Intel pools idle at the
     #    same hours, with ~0% jobs left without a runner.
-    #  * SDK: sources/krw/krw_bulk.m pins HOST_VM_INFO64_COUNT == 0x68, which
-    #    holds for the iOS 18 SDK (Xcode 16.x) but not for iOS 26 - the first
-    #    Intel attempt on macos-26-intel (Xcode 26.6) failed that static
-    #    assert. The macOS 15 images carry Xcode 16.x.
+    #  * SDK: sources/krw/krw_ane_read.m pins sizeof(vm_statistics64) == 0x1a0
+    #    / 104 ints (the 24B156 layout). Empirically the iOS 18.5 SDK (Xcode
+    #    16.4) and the iOS 26 SDK (Xcode 26.6) both fail that pin, so the
+    #    "Select a matching Xcode toolchain" step probes every Xcode installed
+    #    on the image and picks the one whose <mach/mach_host.h> matches.
     # xcodebuild cross-compiles arm64 iphoneos binaries from an Intel host
-    # natively, so the artifact is unchanged. Revisit once GitHub's macOS
-    # capacity recovers or upstream relaxes the struct pin.
+    # natively, so the artifact is unchanged.
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Select an Xcode 16 toolchain
+      - name: Select a matching Xcode toolchain
         run: |
           set -euo pipefail
           echo "Installed Xcode apps:"
           ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none found)"
-          # Highest numbered 16.x only: the glob Xcode_16*.app also matches the
-          # plain Xcode_16.app symlink, which is 16.0 and sorts last.
-          best=$(ls -d /Applications/Xcode_16.*.app 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$best" ]; then
-            echo "::error::No Xcode 16.x on this image. krw_bulk.m pins HOST_VM_INFO64_COUNT == 0x68 (iOS 18 SDK), so Xcode 26 cannot build this tree; pick a macOS 15 image."
+          cat > "$RUNNER_TEMP/vm_probe.c" <<'EOF'
+          #import <mach/mach_host.h>
+          #include <stdio.h>
+          int main(void) {
+              printf("0x%zx %d\n", sizeof(vm_statistics64_data_t),
+                     (int)HOST_VM_INFO64_COUNT);
+              return 0;
+          }
+          EOF
+          pick=""
+          for app in $(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V -r); do
+            [ -d "$app" ] || continue
+            sudo xcode-select -s "$app/Contents/Developer"
+            sdk=$(xcrun --show-sdk-version 2>/dev/null || echo "?")
+            if ! xcrun clang -x c "$RUNNER_TEMP/vm_probe.c" -o "$RUNNER_TEMP/vm_probe" \
+                 2>"$RUNNER_TEMP/vm_probe.err"; then
+              echo "$app (SDK $sdk): probe compile failed: $(head -c 200 "$RUNNER_TEMP/vm_probe.err")"
+              continue
+            fi
+            set -- $("$RUNNER_TEMP/vm_probe")
+            echo "$app (SDK $sdk): vm_statistics64 size=$1 count=$2"
+            if [ -z "$pick" ] && [ "$1" = "0x1a0" ] && [ "$2" = "104" ]; then
+              pick="$app"
+            fi
+          done
+          if [ -z "$pick" ]; then
+            echo "::error::No installed Xcode reports vm_statistics64 == 0x1a0 bytes / 104 ints (the 24B156 layout pinned in sources/krw/krw_ane_read.m). See the probe table above; try the other Intel image."
             exit 1
           fi
-          echo "Selecting $best"
-          sudo xcode-select -s "$best/Contents/Developer"
+          echo "Selecting $pick"
+          sudo xcode-select -s "$pick/Contents/Developer"
           xcodebuild -version
 
       - name: Static audit and runtime layout tests
