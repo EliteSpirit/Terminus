@@ -27,7 +27,16 @@ concurrency:
 
 jobs:
   audit-and-build:
-    runs-on: macos-latest
+    # The arm64 pool (macos-latest / macos-26 / macos-15) has been
+    # capacity-starved since late December 2026: jobs queue for ~15 minutes
+    # and are then cancelled by GitHub with "The job was not acquired by
+    # Runner of type hosted even after multiple attempts". Live measurements
+    # of public builds (27-29 Dec 2026) show the Intel pool idle at the same
+    # time, with ~0% jobs left without a runner. xcodebuild cross-compiles
+    # arm64 iphoneos binaries from an Intel host natively, so this only
+    # changes where the build runs, not what it produces. Revert to
+    # macos-latest once arm64 queue times recover.
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
