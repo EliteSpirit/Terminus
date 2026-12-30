@@ -2,9 +2,10 @@ name: Build unsigned IPAs (fork)
 
 # Fork-side companion to build.yml. The upstream workflow only runs on the
 # Revealer-team repository with its self-hosted runner; this one runs on
-# GitHub-hosted macOS runners in any fork and refuses nothing. It first runs
-# the static audit (which compiles and executes the runtime layout tests with
-# clang), then builds unsigned IPAs for sideloading.
+# GitHub-hosted macOS runners in any fork. Audit and build share a single
+# job so the whole pipeline holds exactly one macOS runner: the static audit
+# (which compiles and executes the runtime layout tests with clang) runs
+# first, then the unsigned IPAs are built and uploaded for sideloading.
 
 on:
   push:
@@ -18,24 +19,19 @@ permissions:
 
 concurrency:
   group: build-unsigned-ipas-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel a running build automatically; a follow-up push queues
+  # behind it instead of killing it.
+  cancel-in-progress: false
 
 jobs:
-  audit:
+  audit-and-build:
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Static audit and runtime layout tests
         run: python3 tests/audit_static.py
-
-  build:
-    needs: audit
-    runs-on: macos-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Show Xcode version
         run: xcodebuild -version
