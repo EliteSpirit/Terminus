@@ -1,0 +1,96 @@
+name: Build unsigned IPAs (fork)
+
+# Fork-side companion to build.yml. The upstream workflow only runs on the
+# Revealer-team repository with its self-hosted runner; this one runs on
+# GitHub-hosted macOS runners in any fork and refuses nothing. It first runs
+# the static audit (which compiles and executes the runtime layout tests with
+# clang), then builds unsigned IPAs for sideloading.
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-unsigned-ipas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Static audit and runtime layout tests
+        run: python3 tests/audit_static.py
+
+  build:
+    needs: audit
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build Terminus
+        run: >-
+          xcodebuild
+          -project Terminus.xcodeproj
+          -scheme Terminus
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/Terminus"
+          CODE_SIGNING_ALLOWED=NO
+          clean build
+
+      - name: Build Demo
+        run: >-
+          xcodebuild
+          -project demo/Demo.xcodeproj
+          -scheme Demo
+          -configuration Release
+          -sdk iphoneos
+          -destination 'generic/platform=iOS'
+          -derivedDataPath "$RUNNER_TEMP/Demo"
+          CODE_SIGNING_ALLOWED=NO
+          clean build
+
+      - name: Package unsigned IPAs
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          mkdir -p "$RUNNER_TEMP/TerminusIPA/Payload"
+          cp -R "$RUNNER_TEMP/Terminus/Build/Products/Release-iphoneos/Terminus.app" \
+            "$RUNNER_TEMP/TerminusIPA/Payload/"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/TerminusIPA/Payload" artifacts/Terminus.ipa
+
+          mkdir -p "$RUNNER_TEMP/DemoIPA/Payload"
+          cp -R "$RUNNER_TEMP/Demo/Build/Products/Release-iphoneos/Demo.app" \
+            "$RUNNER_TEMP/DemoIPA/Payload/"
+          ditto -c -k --sequesterRsrc --keepParent \
+            "$RUNNER_TEMP/DemoIPA/Payload" artifacts/Demo.ipa
+
+      - name: Upload Terminus IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Terminus-unsigned
+          path: artifacts/Terminus.ipa
+          if-no-files-found: error
+
+      - name: Upload Demo IPA
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Demo-unsigned
+          path: artifacts/Demo.ipa
+          if-no-files-found: error
