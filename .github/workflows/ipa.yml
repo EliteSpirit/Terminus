@@ -51,11 +51,9 @@ jobs:
           set -euo pipefail
           echo "Installed Xcode apps:"
           ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none found)"
-          best=""
-          for app in /Applications/Xcode_16*.app; do
-            [ -d "$app" ] || continue
-            best="$app"
-          done
+          # Highest numbered 16.x only: the glob Xcode_16*.app also matches the
+          # plain Xcode_16.app symlink, which is 16.0 and sorts last.
+          best=$(ls -d /Applications/Xcode_16.*.app 2>/dev/null | sort -V | tail -n 1)
           if [ -z "$best" ]; then
             echo "::error::No Xcode 16.x on this image. krw_bulk.m pins HOST_VM_INFO64_COUNT == 0x68 (iOS 18 SDK), so Xcode 26 cannot build this tree; pick a macOS 15 image."
             exit 1
@@ -70,6 +68,11 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      # IPHONEOS_DEPLOYMENT_TARGET=18.0 overrides the project's 27.0 at build
+      # time only (project file untouched): Xcode 16 refuses deployment targets
+      # above 18.x - actool dies with "No simulator runtime version ...
+      # available" when handed 27.0. Lowering the declared minimum changes
+      # nothing at runtime; the arm64 binary still installs and runs on iOS 27.
       - name: Build Terminus
         run: >-
           xcodebuild
@@ -80,6 +83,7 @@ jobs:
           -destination 'generic/platform=iOS'
           -derivedDataPath "$RUNNER_TEMP/Terminus"
           CODE_SIGNING_ALLOWED=NO
+          IPHONEOS_DEPLOYMENT_TARGET=18.0
           clean build
 
       - name: Package unsigned IPA
