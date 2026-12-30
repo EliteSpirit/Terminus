@@ -1,11 +1,13 @@
-name: Build unsigned IPAs (fork)
+name: Build unsigned IPA (fork)
 
 # Fork-side companion to build.yml. The upstream workflow only runs on the
 # Revealer-team repository with its self-hosted runner; this one runs on
 # GitHub-hosted macOS runners in any fork. Audit and build share a single
 # job so the whole pipeline holds exactly one macOS runner: the static audit
 # (which compiles and executes the runtime layout tests with clang) runs
-# first, then the unsigned IPAs are built and uploaded for sideloading.
+# first, then the unsigned Terminus IPA is packaged and uploaded for
+# sideloading. The Demo build was dropped to halve runner occupancy; re-add
+# it here if a Demo.ipa is ever needed.
 
 on:
   push:
@@ -48,45 +50,19 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
           clean build
 
-      - name: Build Demo
-        run: >-
-          xcodebuild
-          -project demo/Demo.xcodeproj
-          -scheme Demo
-          -configuration Release
-          -sdk iphoneos
-          -destination 'generic/platform=iOS'
-          -derivedDataPath "$RUNNER_TEMP/Demo"
-          CODE_SIGNING_ALLOWED=NO
-          clean build
-
-      - name: Package unsigned IPAs
+      - name: Package unsigned IPA
         run: |
           set -euo pipefail
           mkdir -p artifacts
-
           mkdir -p "$RUNNER_TEMP/TerminusIPA/Payload"
           cp -R "$RUNNER_TEMP/Terminus/Build/Products/Release-iphoneos/Terminus.app" \
             "$RUNNER_TEMP/TerminusIPA/Payload/"
           ditto -c -k --sequesterRsrc --keepParent \
             "$RUNNER_TEMP/TerminusIPA/Payload" artifacts/Terminus.ipa
 
-          mkdir -p "$RUNNER_TEMP/DemoIPA/Payload"
-          cp -R "$RUNNER_TEMP/Demo/Build/Products/Release-iphoneos/Demo.app" \
-            "$RUNNER_TEMP/DemoIPA/Payload/"
-          ditto -c -k --sequesterRsrc --keepParent \
-            "$RUNNER_TEMP/DemoIPA/Payload" artifacts/Demo.ipa
-
       - name: Upload Terminus IPA
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: Terminus-unsigned
           path: artifacts/Terminus.ipa
-          if-no-files-found: error
-
-      - name: Upload Demo IPA
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: Demo-unsigned
-          path: artifacts/Demo.ipa
           if-no-files-found: error
