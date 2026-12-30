@@ -27,19 +27,42 @@ concurrency:
 
 jobs:
   audit-and-build:
-    # The arm64 pool (macos-latest / macos-26 / macos-15) has been
-    # capacity-starved since late December 2026: jobs queue for ~15 minutes
-    # and are then cancelled by GitHub with "The job was not acquired by
-    # Runner of type hosted even after multiple attempts". Live measurements
-    # of public builds (27-29 Dec 2026) show the Intel pool idle at the same
-    # time, with ~0% jobs left without a runner. xcodebuild cross-compiles
-    # arm64 iphoneos binaries from an Intel host natively, so this only
-    # changes where the build runs, not what it produces. Revert to
-    # macos-latest once arm64 queue times recover.
-    runs-on: macos-26-intel
+    # Two constraints pick this label:
+    #  * Pool: the arm64 images (macos-latest / macos-26 / macos-15) have been
+    #    capacity-starved since late December 2026 - jobs queue ~15 minutes
+    #    and are then cancelled by GitHub with "The job was not acquired by
+    #    Runner of type hosted even after multiple attempts". Live measurements
+    #    of public builds (27-29 Dec 2026) show the Intel pools idle at the
+    #    same hours, with ~0% jobs left without a runner.
+    #  * SDK: sources/krw/krw_bulk.m pins HOST_VM_INFO64_COUNT == 0x68, which
+    #    holds for the iOS 18 SDK (Xcode 16.x) but not for iOS 26 - the first
+    #    Intel attempt on macos-26-intel (Xcode 26.6) failed that static
+    #    assert. The macOS 15 images carry Xcode 16.x.
+    # xcodebuild cross-compiles arm64 iphoneos binaries from an Intel host
+    # natively, so the artifact is unchanged. Revisit once GitHub's macOS
+    # capacity recovers or upstream relaxes the struct pin.
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Select an Xcode 16 toolchain
+        run: |
+          set -euo pipefail
+          echo "Installed Xcode apps:"
+          ls -d /Applications/Xcode*.app 2>/dev/null || echo "(none found)"
+          best=""
+          for app in /Applications/Xcode_16*.app; do
+            [ -d "$app" ] || continue
+            best="$app"
+          done
+          if [ -z "$best" ]; then
+            echo "::error::No Xcode 16.x on this image. krw_bulk.m pins HOST_VM_INFO64_COUNT == 0x68 (iOS 18 SDK), so Xcode 26 cannot build this tree; pick a macOS 15 image."
+            exit 1
+          fi
+          echo "Selecting $best"
+          sudo xcode-select -s "$best/Contents/Developer"
+          xcodebuild -version
 
       - name: Static audit and runtime layout tests
         run: python3 tests/audit_static.py
