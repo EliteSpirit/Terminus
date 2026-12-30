@@ -1,0 +1,41 @@
+{
+  "addresses": {
+    "host_vm_info64_control_base": "0xfffffff00ac900f0",
+    "host_vm_info64_data_base": "0xfffffff00ad1d650",
+    "host_vm_info64_size": "0x1a0",
+    "image_size": "0x3fa8000",
+    "static_kernel_base": "0xfffffff00700c000",
+    "trace_ring_base": "0xfffffff00af72680",
+    "trace_ring_counter": "0xfffffff00af8a680"
+  },
+  "ane_interface": "com.apple.driver.AppleH11ANEInterface",
+  "build": "24A446",
+  "evidence": {
+    "hwx_cpu_subtype": 3,
+    "kc_identification": "Darwin Kernel Version 27.0.0 (xnu-13432.2.10~2) and derived aneGeneration 11 identify the 24A446 H11 kernelcache; the plane derivation traces the exact driver instructions and applies across the A13 family",
+    "legacy_conflict_note": "the initial-snapshot iphone12,8-24A446 profile claimed legacy planes 235/91 by analogy with 24B156; the instruction trace of this exact kernelcache derives redirected planes instead, and the same derivation reproduced the runtime-validated 24B156 legacy result",
+    "read_context_planes": [
+      251,
+      252
+    ],
+    "read_post_object_link_offset": "0x2710",
+    "read_sink_planes": [
+      237,
+      238
+    ],
+    "redirect_geometry_source": "krw_kernel_layout_resolve over the decompressed 24A446 iphone12,1 kernelcache; the same link offset and shifted planes were runtime-validated on a same-build H19 device profile",
+    "scratch_base": "0xfffffff00ad5d000",
+    "scratch_derivation": "final page-aligned 0x3000 bytes of kernel __DATA linker padding per krw_kernel_layout_resolve",
+    "write_sink_planes": [
+      93,
+      94
+    ],
+    "zero_planes_cross_reference": "zero redirect planes 103/104 and zero sink planes 105/106 come from the same-build H19 profile; not independently derived for this kernelcache"
+  },
+  "kernel_sha256": "813be26ab6bd1d8de211904eca413a1a2ebf79989f90c33a48ff0f2fcff99036",
+  "machine": "iPhone12,1",
+  "runtime_validated": false,
+  "schema": 1,
+  "status": "candidate",
+  "templates_validated": false
+}

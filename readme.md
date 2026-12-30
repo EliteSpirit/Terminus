@@ -27,6 +27,12 @@ separate hardware validation:
 | iPhone 18 Pro (`iPhone19,2`) | 27.0.1 | `24A446` |
 | iPhone Duo (`iPhone19,4`) | 27.1 | `24A94425` |
 
+> [!NOTE]
+> The subtype 3 redirect plan for A13 devices on 27.0.1 (`24A446`) is
+> experimental. Its geometry derivation matches the hardware-validated
+> same-build H16 profile, but this pair has not completed its own hardware
+> validation. A mismatched carrier can panic the device; a reboot recovers.
+
 The app does not load [device_profiles](device_profiles/). It derives moving
 kernel globals from instructions, Mach-O ownership and chained pointers. It
 derives HWX patch locations from model symbols, relocations and graph shape.
